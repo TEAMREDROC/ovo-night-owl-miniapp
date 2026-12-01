@@ -2,12 +2,15 @@
 
 Live URLs (never expire):
 - Mini App: https://teamredroc.github.io/ovo-night-owl-miniapp/
-- Owner panel: https://teamredroc.github.io/ovo-night-owl-miniapp/panel.html
+- Owner panel: PRIVATE - never hosted here. The panel is owner-only and
+  lives in the bot's /panel link (private hosted copy) + the Spaces tab.
+  Do NOT push panel.html to this public repo.
 
 Source files (edit these, then copy here and push):
 - Mini App source: ~/workspace/bots/ovo-night-owl-trader-v2-live/nightowl_webapp.html
 - Panel source: ~/workspace/bots/ovo-night-owl-trader-v2-live/nightowl_owner_panel.html
-  (re-bake analytics first: python3 build_panel_analytics.py)
+  (re-bake analytics first: python3 build_panel_analytics.py) - private,
+  never copied into this directory.
 
 Update procedure: copy the changed file(s) into this directory, then push
 with the GitHub connector (push-files) to TEAMREDROC/ovo-night-owl-miniapp,
