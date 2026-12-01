@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>OVO Night Owl - Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/sign-client@2.21.0/dist/index.umd.min.js"></script>
+<style>
+ :root{
+ /* OVO BRAND TOKENS - one palette, one type scale, one 8pt spacing grid,
+ one elevation scale. Same values live in
+ nightowl_execution_widget.html (.nw scope) and the Telegram paywall
+ promo image, so the Mini App, the widget, and the paywall read as
+ one brand. Gold is the single accent that points; teal is data/live;
+ green/red are semantic only (never brand). */
+ --gold:#f5c542; --gold-deep:#c9a227; --gold2:#b8860b;
+ --violet:#7c3aed; --violet2:#a855f7; --violet-deep:#4b1d7a;
+ --navy:#0b0e2a; --teal:#00e5c7; --cyan:#22d3ee;
+ --bg:#0a0a14; --panel:#141428; --panel2:#1c1c38;
+ --text:#f2f2f8; --muted:#9a9ab5; --green:#34d399; --red:#f87171;
+ /* Elevation (depth = hierarchy): L0 flat hairline | L1 raised card |
+ L2 floating button/tab | L3 overlay glow (selected / primary) */
+ --elev-1:0 1px 2px rgba(0,0,0,.3), 0 10px 24px rgba(0,0,0,.45);
+ --elev-2:0 3px 8px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.10);
+ }
+ *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+ body{margin:0; font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+ background:radial-gradient(120% 90% at 50% 0%, #1b1040 0%, var(--bg) 55%),
+ radial-gradient(90% 45% at 50% 110%, rgba(34,211,238,.10), transparent 60%);
+ color:var(--text); min-height:100vh}
+ .wrap{max-width:480px; margin:0 auto; padding:16px 16px 32px}
+ header{display:flex; align-items:center; gap:14px; padding:6px 2px 14px;
+ border-bottom:1px solid rgba(245,197,66,.18)}
+ .owl{width:56px; height:56px; flex:0 0 56px;
+ filter:drop-shadow(0 4px 10px rgba(245,197,66,.45)) drop-shadow(0 0 14px rgba(34,211,238,.22))}
+ h1{font-size:20px; margin:0; letter-spacing:.16em;
+ background:linear-gradient(90deg,var(--gold),#fff2b0,var(--violet2));
+ -webkit-background-clip:text; background-clip:text; color:transparent}
+ .sub{font-size:12px; color:var(--muted); letter-spacing:.08em}
+ .chip{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.1em;
+ padding:4px 10px; border-radius:999px; margin-top:6px;
+ background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 40%),
+ linear-gradient(135deg,#3b2f00,#7a5c00); color:var(--gold);
+ border:1px solid rgba(245,197,66,.5);
+ box-shadow:0 3px 8px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25)}
+ .chip.paper{background:linear-gradient(135deg,#12233a,#0e2a4a); color:var(--cyan);
+ border-color:rgba(34,211,238,.5)}
+ .tabs{display:flex; gap:8px; overflow-x:auto; padding:4px 0 12px; scrollbar-width:none}
+ .tabs::-webkit-scrollbar{display:none}
+ .tab{flex:0 0 auto; font-size:13px; font-weight:700; padding:9px 14px;
+ border-radius:999px; border:1px solid rgba(255,255,255,.14);
+ background:rgba(255,255,255,.05); color:var(--muted); cursor:pointer;
+ position:relative; overflow:hidden; box-shadow:var(--elev-2)}
+ .tab::after{content:""; position:absolute; inset:0; pointer-events:none;
+ background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 48%, transparent 66%)}
+ .tab.on{background:linear-gradient(180deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 36%),
+ linear-gradient(135deg,var(--gold),var(--violet));
+ color:#0a0a14; border-color:transparent;
+ box-shadow:0 6px 16px rgba(0,0,0,.45), 0 0 16px rgba(245,197,66,.35),
+ inset 0 1px 0 rgba(255,255,255,.45)}
+ .panel{display:none; animation:fade .25s ease}
+ .panel.on{display:block}
+ @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
+ .card{position:relative; background:linear-gradient(160deg,var(--panel),var(--panel2));
+ border:1px solid rgba(255,255,255,.09); border-radius:20px;
+ padding:16px; margin-bottom:16px;
+ box-shadow:var(--elev-1), inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.3)}
+ .card::before{content:""; position:absolute; top:0; left:16px; right:16px; height:1px;
+ background:linear-gradient(90deg, transparent, rgba(245,197,66,.45), transparent);
+ pointer-events:none}
+ .card h2{font-size:13px; letter-spacing:.14em; color:var(--gold); margin:0 0 12px}
+ .big{font-size:26px; font-weight:800; line-height:1.15;
+ font-variant-numeric:tabular-nums; text-shadow:0 2px 12px rgba(0,0,0,.5)}
+ .row{display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:8px 0;
+ border-bottom:1px solid rgba(255,255,255,.06)}
+ .row:last-child{border-bottom:0}
+ .row b{text-align:right; font-variant-numeric:tabular-nums}
+ .muted{color:var(--muted); font-size:13px; line-height:1.5}
+ .ok{color:var(--green)} .bad{color:var(--red)} .gold{color:var(--gold)}
+ /* Mirror-gloss 3D buttons - static top gloss + a slow reflective sheen sweep */
+ .btn{display:block; width:100%; text-align:center; font-size:15px; font-weight:800;
+ letter-spacing:.06em; color:#0a0a14; padding:15px 16px; margin:10px 0;
+ border:0; border-radius:16px; cursor:pointer; position:relative; overflow:hidden;
+ touch-action:manipulation;
+ background:linear-gradient(180deg, rgba(255,255,255,.38) 0%, rgba(255,255,255,0) 34%),
+ linear-gradient(180deg,#ffe27a 0%, var(--gold) 45%, #d99e06 100%);
+ box-shadow:0 6px 0 #7a5c00, 0 12px 24px rgba(0,0,0,.5),
+ inset 0 1px 0 rgba(255,255,255,.7);
+ transition:transform .08s ease, box-shadow .08s ease, filter .15s ease}
+ .btn::after{content:""; position:absolute; top:0; bottom:0; left:-70%; width:45%;
+ pointer-events:none; transform:skewX(-18deg);
+ background:linear-gradient(105deg, transparent, rgba(255,255,255,.42) 50%, transparent);
+ animation:sheen 4.5s ease-in-out infinite}
+ @keyframes sheen{0%,55%{left:-70%} 85%,100%{left:135%}}
+ .btn:hover{filter:brightness(1.07)}
+ .btn:active{transform:translateY(4px); box-shadow:0 2px 0 #7a5c00, 0 6px 14px rgba(0,0,0,.5)}
+ .btn.violet{background:linear-gradient(180deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,0) 34%),
+ linear-gradient(180deg,#c084fc 0%, var(--violet) 45%, #5b21b6 100%);
+ color:#fff; box-shadow:0 6px 0 #3b0764, 0 12px 24px rgba(0,0,0,.5),
+ inset 0 1px 0 rgba(255,255,255,.5)}
+ .btn.violet:active{box-shadow:0 2px 0 #3b0764, 0 6px 14px rgba(0,0,0,.5)}
+ .btn.ghost{background:linear-gradient(180deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 40%),
+ rgba(255,255,255,.06); color:var(--text);
+ box-shadow:0 4px 0 rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.1);
+ border:1px solid rgba(255,255,255,.14)}
+ .btn.ghost:active{box-shadow:0 1px 0 rgba(255,255,255,.12)}
+ .subtabs{display:flex; gap:8px; margin-bottom:10px}
+ .subtab{flex:1; text-align:center; font-size:13px; font-weight:700; padding:10px;
+ border-radius:12px; border:1px solid rgba(255,255,255,.14);
+ background:rgba(255,255,255,.05); color:var(--muted); cursor:pointer;
+ position:relative; overflow:hidden; box-shadow:var(--elev-2)}
+ .subtab::after{content:""; position:absolute; inset:0; pointer-events:none;
+ background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 48%, transparent 66%)}
+ .subtab.on{background:linear-gradient(135deg,#12233a,#1e1b4b); color:var(--cyan);
+ border-color:rgba(34,211,238,.5);
+ box-shadow:0 6px 16px rgba(0,0,0,.45), 0 0 14px rgba(34,211,238,.25),
+ inset 0 1px 0 rgba(255,255,255,.2)}
+ input,select{width:100%; font-size:15px; padding:12px; margin:6px 0; border-radius:12px;
+ border:1px solid rgba(255,255,255,.16); background:#0d0d1d; color:var(--text);
+ font-variant-numeric:tabular-nums;
+ box-shadow:inset 0 2px 6px rgba(0,0,0,.5), inset 0 -1px 0 rgba(255,255,255,.06)}
+ input:focus,select:focus{outline:none; border-color:rgba(245,197,66,.65);
+ box-shadow:inset 0 2px 6px rgba(0,0,0,.5), 0 0 0 3px rgba(245,197,66,.18)}
+ .sig{border-left:4px solid var(--gold); padding:12px; margin:8px 0;
+ background:linear-gradient(180deg, rgba(245,197,66,.10), rgba(245,197,66,.05));
+ border-radius:0 12px 12px 0; font-size:14px; line-height:1.55;
+ box-shadow:0 6px 16px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08)}
+ .foot{font-size:11px; color:var(--muted); text-align:center; margin-top:16px; line-height:1.6}
+ code{font-size:12px; word-break:break-all; color:var(--cyan)}
+ @media (prefers-reduced-motion: reduce){
+ .btn::after{animation:none}
+ }
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+ <svg class="owl" viewBox="0 0 100 100" aria-label="Night Owl">
+ <circle cx="50" cy="50" r="46" fill="#1b1040" stroke="#f5c542" stroke-width="3"/>
+ <path d="M28 42 L50 26 L72 42 L66 70 L50 82 L34 70 Z" fill="#f5c542"/>
+ <circle cx="40" cy="48" r="8" fill="#0a0a14"/><circle cx="41.5" cy="47" r="3.4" fill="#22d3ee"/>
+ <circle cx="60" cy="48" r="8" fill="#0a0a14"/><circle cx="61.5" cy="47" r="3.4" fill="#22d3ee"/>
+ <path d="M47 58 L50 64 L53 58" stroke="#0a0a14" stroke-width="2.4" fill="none"/>
+ </svg>
+ <div>
+ <h1>OVO NIGHT OWL</h1>
+ <div class="sub">TRADE THE NIGHT | OWN THE OPEN</div>
+ <span class="chip"> RELEASES DEC 6, 9 PM ET</span>
+ <span class="chip paper">PAPER MODE</span>
+ </div>
+ </header>
+
+ <div class="tabs" id="tabs">
+ <div class="tab on" data-p="dash"> Dashboard</div>
+ <div class="tab" data-p="signals"> Signals</div>
+ <div class="tab" data-p="pricing"> Pricing</div>
+ <div class="tab" data-p="referral"> Referral</div>
+ <div class="tab" data-p="cashout"> Cash-out</div>
+ <div class="tab" data-p="wallet"> Wallet</div>
+ </div>
+
+ <!-- DASHBOARD -->
+ <section class="panel on" id="p-dash">
+ <div class="card">
+ <h2> COUNTDOWN TO RELEASE</h2>
+ <div class="big" id="countdown"> - </div>
+ <div class="muted">Dec 6, 2026 | 9:00 PM ET | Nasdaq Night Session opens</div>
+ </div>
+ <div class="card">
+ <h2> NIGHT SESSION CLOCK</h2>
+ <div class="big" id="clock"> - </div>
+ <div class="row"><span>Session</span><b>9:00 PM - 3:55 AM ET</b></div>
+ <div class="row"><span>Status now</span><b id="sessionState"> - </b></div>
+ </div>
+ <div class="card">
+ <h2> BOT STATUS</h2>
+ <div class="row"><span>Version</span><b>v2.0.0 | 160/160 tests</b></div>
+ <div class="row"><span>Gate verdict</span><b class="bad">DO-NOT-SHIP</b></div>
+ <div class="row"><span>Live trading</span><b class="bad">OFF - fail-closed</b></div>
+ <div class="row"><span>Kill switch</span><b class="ok">Clear</b></div>
+ <div class="row"><span>FIRE path</span><b class="bad">DISARMED</b></div>
+ <div class="muted" style="margin-top:8px">Live trading needs: gate PASS +
+ funded venue + verified order path + operator GO. None exist yet - 
+ that is the honest state, and it is why signals are paper.</div>
+ </div>
+ <button class="btn" onclick="go('pricing')"> ACTIVATE - $1,000/MO</button>
+ <button class="btn violet" onclick="go('referral')"> REFER &amp; EARN $200</button>
+ </section>
+
+ <!-- SIGNALS -->
+ <section class="panel" id="p-signals">
+ <div class="card">
+ <h2> TONIGHT'S SIGNALS - PAPER ONLY</h2>
+ <div class="muted">Demo mode. Backtest summary, not live signals.
+ Data: Yahoo NQ=F 5m, 15-minute delayed, 50 nights, 4,077 night bars.</div>
+ <div class="sig"><b>v3.2-A (MNQ) - best variant</b><br>
+ +$242.88 (+0.49%) | 17 trades | win 53% | PF 1.50 | TP1 18% |
+ walk-forward 2/3 | <b>verdict HOLD</b></div>
+ <div class="sig"><b>v3.2-B (MNQ)</b><br>
+ +$117.88 (+0.24%) | 17 trades | win 53% | PF 1.24 | TP1 24% |
+ walk-forward 2/3 | <b>verdict HOLD</b></div>
+ <div class="sig"><b>Benchmark - night buy-hold</b><br>
+ -0.16% over 50 nights (23 up / 27 down). Capture is not certifiable
+ against a negative benchmark - that is why the gate cannot pass yet.</div>
+ <div class="muted">Gate (v3.2): DO-NOT-SHIP - holdout 2 trips (&lt; 5),
+ overfit FAIL. Live signals start only after a gate PASS + funded
+ venue + operator GO.</div>
+ </div>
+ <button class="btn ghost" onclick="go('dash')"> BACK TO DASHBOARD</button>
+ </section>
+
+ <!-- PRICING -->
+ <section class="panel" id="p-pricing">
+ <div class="card">
+ <h2> PLANS - ONE PRICE STORY</h2>
+ <div class="row"><span>$1,000 / month</span><b>Card | Stripe</b></div>
+ <div class="row"><span>First month</span><b class="gold">$100 promo</b></div>
+ <div class="row"><span>Crypto - 50% off</span><b>$500/mo | $50 first</b></div>
+ <div class="row"><span>Profit share</span><b>$0 fees | 40% of profits</b></div>
+ </div>
+ <button class="btn" onclick="openLink('https://buy.stripe.com/dRmcN7ggf7Ft2UU6La3cc1M')"> $1,000 / MONTH</button>
+ <button class="btn violet" onclick="openLink('https://buy.stripe.com/7sYfZj8NNbVJbrqc5u3cc1L')"> FIRST MONTH $100</button>
+ <button class="btn ghost" onclick="go('dash')"> PAY WITH CRYPTO - SEE BOT /activate</button>
+ <div class="card"><h2> PROFIT SHARE - 40%</h2>
+ <div class="muted">$0 fees. You keep 60% of all trading profits; 40%
+ comes to us, settled monthly on verified profits. Billing starts only
+ once live trading is enabled. Confirm in the bot: /profitshare -> AGREE.</div>
+ </div>
+ </section>
+
+ <!-- REFERRAL -->
+ <section class="panel" id="p-referral">
+ <div class="card">
+ <h2> REFER &amp; EARN</h2>
+ <div class="row"><span>You get</span><b class="gold">$200</b></div>
+ <div class="row"><span>Your friend gets</span><b class="gold">$100</b></div>
+ <div class="muted">When they activate a $1,000 subscription. Rewards
+ pay out as earnings (PayPal or Visa debit, 5-day window, max $6,000).</div>
+ <div style="margin-top:10px"><div class="muted">Your link</div>
+ <code id="refLink">https://t.me/NightowlOVO_bot</code></div>
+ </div>
+ <button class="btn" onclick="copyRef()"> COPY MY LINK</button>
+ <button class="btn violet" onclick="shareRef()"> SHARE MY LINK</button>
+ </section>
+
+ <!-- CASH-OUT -->
+ <section class="panel" id="p-cashout">
+ <div class="card">
+ <h2> CASH-OUT</h2>
+ <div class="row"><span>Your balance</span><b id="bal">$0.00</b></div>
+ <div class="row"><span>Window</span><b>Every 5 days</b></div>
+ <div class="row"><span>Max per cash-out</span><b>$6,000</b></div>
+ <div class="row"><span>Rails</span><b>PayPal | Visa debit</b></div>
+ <div class="muted">Requests are founder-approved; nothing moves
+ automatically. Earnings start only when live trading generates
+ profits - the bot is paper mode today.</div>
+ </div>
+ <input id="coAmount" type="number" min="0" step="0.01" placeholder="Amount (USD)">
+ <select id="coMethod">
+ <option value="PAYPAL">PayPal</option>
+ <option value="CARD">Visa debit card</option>
+ </select>
+ <input id="coDetail" type="text" placeholder="PayPal email (if PayPal)">
+ <button class="btn" onclick="sendCashout()"> REQUEST CASH-OUT</button>
+ </section>
+
+ <!-- WALLET -->
+ <section class="panel" id="p-wallet">
+ <div class="card">
+ <h2> HYPERLIQUID - WALLET CONNECT</h2>
+ <div class="muted">Connect your own Hyperliquid wallet with
+ WalletConnect: approve in your wallet app (MetaMask, Trust Wallet,
+ Kraken Wallet and more) - or paste your address below.
+ Read-only link: no seed phrase, no private key, nothing signed.
+ The bot stores only your wallet address (0x...). Deposits stay in
+ your wallet; the bot never holds funds. Trading permissions, if ever
+ needed, use Hyperliquid's own API-wallet pattern: a limited,
+ trade-only sub-wallet you create - never your main wallet.</div>
+ </div>
+ <button class="btn" id="wcBtn" onclick="connectWalletConnect()"> CONNECT WITH WALLETCONNECT</button>
+ <div class="muted" id="wcMsg"></div>
+ <div id="wcOpenRow" style="display:none">
+ <a class="btn ghost" id="wcOpenLink" href="#" target="_blank"> OPEN IN WALLET APP</a>
+ <button class="btn ghost" id="wcCopyBtn" onclick="copyWcUri()"> COPY PAIRING LINK</button>
+ </div>
+ <div class="muted">Or paste your address instead:</div>
+ <input id="hlWallet" type="text" placeholder="0x... your Hyperliquid wallet address" autocomplete="off" autocapitalize="off" spellcheck="false">
+ <button class="btn" onclick="sendHyperliquid()"> CONNECT WALLET</button>
+ <div class="muted" id="hlMsg"></div>
+ <div class="card"><h2> TRADELOCKER</h2>
+ <div class="muted">TradeLocker links from the bot chat instead:
+ BROKERAGE -&gt; TRADELOCKER, then sign in on TradeLocker's own site.</div>
+ </div>
+ <button class="btn ghost" onclick="go('dash')"> BACK TO DASHBOARD</button>
+ </section>
+
+
+ <div class="foot">OVO NIGHT OWL<br>
+ Education only - not financial advice. Paper mode until the gate passes.<br>
+ No live orders | No auto money movement | Kill switch armed.</div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#0a0a14'); tg.setBackgroundColor('#0a0a14'); } catch(e){} }
+const userId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user.id : null;
+const refLink = userId ? 'https://t.me/NightowlOVO_bot?start=ref_' + userId : 'https://t.me/NightowlOVO_bot';
+document.getElementById('refLink').textContent = refLink;
+
+function go(p){
+ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.p===p));
+ document.querySelectorAll('.panel').forEach(s=>s.classList.toggle('on', s.id==='p-'+p));
+ window.scrollTo({top:0, behavior:'smooth'});
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click', ()=>go(t.dataset.p)));
+function openLink(u){ if (tg) tg.openLink(u); else window.open(u, '_blank'); }
+function copyRef(){
+ const done = ()=>{ if (tg) tg.showPopup({title:'Copied ', message:'Your referral link is copied.'}); else alert('Copied: ' + refLink); };
+ if (navigator.clipboard) navigator.clipboard.writeText(refLink).then(done, ()=>{ if (tg) tg.showPopup({title:'Your link', message:refLink}); });
+ else if (tg) tg.showPopup({title:'Your link', message:refLink});
+}
+function shareRef(){
+ const url = 'https://t.me/share/url?url=' + encodeURIComponent(refLink) +
+ '&text=' + encodeURIComponent(' Join OVO Night Owl - trade the night. Own the open. Releases Dec 6!');
+ openLink(url);
+}
+function sendCashout(){
+ const amount = parseFloat(document.getElementById('coAmount').value);
+ const method = document.getElementById('coMethod').value;
+ const detail = document.getElementById('coDetail').value.trim();
+ if (!amount || amount <= 0) { if (tg) tg.showAlert('Enter an amount greater than $0.'); return; }
+ if (amount > 6000) { if (tg) tg.showAlert('Max $6,000 per cash-out.'); return; }
+ if (method === 'PAYPAL' && !detail) { if (tg) tg.showAlert('Enter your PayPal email.'); return; }
+ const payload = JSON.stringify({type:'cashout', amount:amount, method:method + (detail ? ' ' + detail : '')});
+ if (tg) tg.sendData(payload); else alert('Cash-out request (demo, no bot connected): ' + payload);
+}
+/* WALLETCONNECT (2026-12-01): one-tap wallet connect via the
+ WalletConnect v2 relay (SignClient UMD, same pinned version as the
+ Nov 17 signing page). Address only: the session requests eth_accounts
+ on Ethereum mainnet and nothing else - no signing, no transaction.
+ Project ID is a public identifier (not a secret); the Reown project
+ "REDROC Ownership Signature" already allow-lists https://muse.ai.
+ The paste-address box below stays as the fallback if the library
+ does not load. */
+var WC_PROJECT_ID = '50763237c3edccae6a793bd51f95bea5';
+var wcUri = '';
+var wcClient = null;
+function wcSetMsg(m){ document.getElementById('wcMsg').textContent = m; }
+function copyWcUri(){
+ if (!wcUri) return;
+ var done = function(){ wcSetMsg('Pairing link copied - paste it into your wallet app.'); };
+ if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(wcUri).then(done, done);
+ else done();
+}
+function connectWalletConnect(){
+ var SC = window.SignClient;
+ var ctor = null;
+ if (SC && typeof SC.init === 'function') ctor = SC;
+ else if (SC && SC.SignClient && typeof SC.SignClient.init === 'function') ctor = SC.SignClient;
+ else if (SC && SC.default && typeof SC.default.init === 'function') ctor = SC.default;
+ if (!ctor) {
+   wcSetMsg('WalletConnect did not load - check your connection and reload, or paste your address below.');
+   return;
+ }
+ var btn = document.getElementById('wcBtn');
+ btn.disabled = true;
+ wcSetMsg('Starting WalletConnect...');
+ ctor.init({
+   projectId: WC_PROJECT_ID,
+   metadata: {
+     name: 'OVO Night Owl - Hyperliquid Link',
+     description: 'Link your wallet address to your Night Owl desk. Address only - nothing signed, no transaction.',
+     url: 'https://teamredroc.github.io/ovo-night-owl-miniapp/',
+     icons: []
+   }
+ }).then(function(client){
+   wcClient = client;
+   return client.connect({
+     requiredNamespaces: {
+       eip155: { methods: ['eth_accounts'], chains: ['eip155:1'], events: [] }
+     }
+   });
+ }).then(function(pairing){
+   wcUri = pairing.uri || '';
+   if (wcUri) {
+     document.getElementById('wcOpenLink').href = wcUri;
+     document.getElementById('wcOpenRow').style.display = 'block';
+     wcSetMsg('Approve the connection in your wallet app, then come back here.');
+   }
+   return pairing.approval();
+ }).then(function(session){
+   document.getElementById('wcOpenRow').style.display = 'none';
+   var accounts = (session.namespaces && session.namespaces.eip155 && session.namespaces.eip155.accounts) || [];
+   var addr = accounts.length ? String(accounts[0]).split(':').pop() : '';
+   if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) {
+     btn.disabled = false;
+     wcSetMsg('The wallet connected but shared no Ethereum address. Make sure an Ethereum account is active, then tap again.');
+     return;
+   }
+   document.getElementById('hlWallet').value = addr;
+   wcSetMsg('Connected: ' + addr);
+   var payload = JSON.stringify({type:'hyperliquid_link', wallet:addr});
+   if (tg) tg.sendData(payload); else alert('Wallet connect (demo, no bot connected): ' + payload);
+   btn.disabled = false;
+ }).catch(function(err){
+   btn.disabled = false;
+   wcSetMsg('WalletConnect did not connect - try again, or paste your address below.');
+ });
+}
+function sendHyperliquid(){
+ const addr = document.getElementById('hlWallet').value.trim();
+ const ok = /^0x[0-9a-fA-F]{40}$/.test(addr);
+ if (!ok) {
+   const m = 'Enter a wallet address like 0x... (40 hex characters).';
+   document.getElementById('hlMsg').textContent = m;
+   if (tg) tg.showAlert(m);
+   return;
+ }
+ const payload = JSON.stringify({type:'hyperliquid_link', wallet:addr});
+ if (tg) tg.sendData(payload); else alert('Wallet connect (demo, no bot connected): ' + payload);
+}
+/* Deep link: the bot's CONNECT WALLET button opens ?tab=wallet. */
+const _params = new URLSearchParams(window.location.search);
+if (_params.get('tab') === 'wallet') go('wallet');
+const RELEASE = new Date('2026-12-06T21:00:00-05:00').getTime();
+function tick(){
+ const now = new Date();
+ const et = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(now);
+ document.getElementById('clock').textContent = et + ' ET';
+ const h = parseInt(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(now), 10);
+ const m = parseInt(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',minute:'numeric'}).format(now), 10);
+ const mins = (h % 24) * 60 + m, open = 21*60, close = 3*60 + 55;
+ const inSession = mins >= open || mins < close;
+ document.getElementById('sessionState').innerHTML = inSession
+ ? '<span class="ok">* LIVE - Night Session open</span>'
+ : '<span class="muted">o Closed - opens 9:00 PM ET</span>';
+ let d = Math.max(0, RELEASE - now.getTime());
+ const days = Math.floor(d / 86400000); d -= days*86400000;
+ const hrs = Math.floor(d / 3600000); d -= hrs*3600000;
+ const min = Math.floor(d / 60000);
+ document.getElementById('countdown').textContent = days + 'd ' + hrs + 'h ' + min + 'm';
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
+<!--
+HOSTING - PERMANENT (2026-12-01): this file lives on GitHub Pages at
+https://teamredroc.github.io/ovo-night-owl-miniapp/ (repo TEAMREDROC/
+ovo-night-owl-miniapp, file index.html). The link never expires.
+To update: copy the new file to the publish dir
+~/workspace/web/ovo-night-owl/index.html and push it to the repo
+(see ~/workspace/web/ovo-night-owl/README.md). The bot reads the URL
+from state/webapp_url.txt each poll; the Telegram menu button is set
+with setChatMenuButton to the same URL. The Reown project allow-list
+must include https://teamredroc.github.io for WalletConnect to work
+from here (muse.ai is also allow-listed).
+-->
